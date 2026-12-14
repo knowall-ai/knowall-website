@@ -10,6 +10,7 @@ import { KNOWALL_PUBKEY } from '@/lib/nostr';
 const BEN_PUBKEY = '971615b70ad9ec896f8d5ba0f2d01652f1dfe5f9ced81ac9469ca7facefad68b';
 const SALLIE_PUBKEY = '368eb0cb4e18059e87c25243c09d57f8996d69e446f734fe7ad36cabd4822e07';
 const POPPIE_PUBKEY = '703afc9465dc88169308a76df4d1df33b20d06c43fb0f36b1fa230e68d7b2283';
+const SAMMIE_PUBKEY = '5688fb12edc9f96fea6766e061cb1705a0ec8d5dd727a7d7fb8256afef19ebec';
 
 const raw = readFileSync(join(process.cwd(), 'public', '.well-known', 'nostr.json'), 'utf8');
 
@@ -39,6 +40,10 @@ describe('public/.well-known/nostr.json (NIP-05)', () => {
 
   it('maps poppie to her personal pubkey', () => {
     expect(parseNostrJson().names.poppie).toBe(POPPIE_PUBKEY);
+  });
+
+  it('maps sammie to his public key', () => {
+    expect(parseNostrJson().names.sammie).toBe(SAMMIE_PUBKEY);
   });
 
   it('uses 64-char lowercase hex pubkeys (not npubs)', () => {
