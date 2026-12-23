@@ -49,7 +49,9 @@ test('Timmie links and screenshot point to the current time tracking product', a
   await page.goto('/');
   const section = page.locator('#timmie');
   await expect(section.getByRole('heading', { name: /Timmie/ })).toBeVisible();
-  await expect(page.locator('header a[href="/#timmie"]').first()).toHaveText('Timmie');
+  await page.getByRole('button', { name: 'What we do' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Timmie' })).toHaveAttribute('href', '/#timmie');
+  await page.keyboard.press('Escape');
   await expect(section.getByRole('link', { name: /Visit gettimm.ie/ })).toHaveAttribute(
     'href',
     'https://gettimm.ie'
