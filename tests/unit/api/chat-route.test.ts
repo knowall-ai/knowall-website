@@ -713,8 +713,13 @@ describe('safety decisions on every turn', () => {
       [conversationId, { ...first, content: quote.content + ' More' }, [question, latest]],
       [conversationId, { ...first, replyProof: 'wrong' }, [question, latest]],
     ] as const) {
-      await POST(postRequest({ conversationId: id, messages: [question, answer, latest] }));
-      expect(createMock.mock.calls.at(-1)?.[0].messages.slice(1)).toEqual(expected);
+      const before = createMock.mock.calls.length;
+      const response = await POST(
+        postRequest({ conversationId: id, messages: [question, answer, latest] })
+      );
+      expect(response.status).toBe(200);
+      expect(createMock).toHaveBeenCalledTimes(before + 1);
+      expect(createMock.mock.calls[before][0].messages.slice(1)).toEqual(expected);
     }
   });
   it('recognises nested Azure policy errors', async () => {
