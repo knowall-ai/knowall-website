@@ -123,12 +123,12 @@ export default function Footer({ darkMode = false }: FooterProps) {
               </li>
               <li>
                 <a
-                  href="https://getthyme.ai"
+                  href="https://gettimm.ie"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-gray-400 hover:text-white transition-colors"
                 >
-                  Thyme
+                  Timmie
                 </a>
               </li>
               <li>

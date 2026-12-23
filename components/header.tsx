@@ -63,7 +63,7 @@ export default function Header() {
   const productLinks = [
     { name: 'Zaplie', href: '/#zaplie' },
     { name: 'Zapdesk', href: '/#zapdesk' },
-    { name: 'Thyme', href: '/#thyme' },
+    { name: 'Timmie', href: '/#timmie' },
     { name: 'T-Minus-15', href: '/#tminus15' },
     { name: 'Sallie for Sales', href: '/#sallie' },
   ];

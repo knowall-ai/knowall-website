@@ -333,19 +333,20 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Thyme Section */}
-      <section id="thyme" className="py-20 px-4 bg-gray-800 text-white">
+      {/* Keep existing bookmarks working while new navigation uses the current product name. */}
+      <div id="thyme" aria-hidden="true" />
+      <section id="timmie" className="py-20 px-4 bg-gray-800 text-white">
         <div className="container max-w-6xl mx-auto">
           <h2 className="text-3xl md:text-4xl font-bold mb-12 text-center">
-            Thyme: Time tracking for Business Central
+            Timmie: Time tracking for Business Central
           </h2>
 
           <div className="flex flex-col lg:flex-row items-center gap-12">
             <div className="flex-1">
               <p className="text-lg text-gray-200 mb-8">
-                Thyme is a modern time tracking web application that integrates with Microsoft
+                Timmie is a modern time tracking web application that integrates with Microsoft
                 Dynamics 365 Business Central. Track your week in an intuitive timesheet grid and
-                let Thyme keep your Business Central Jobs and Job Journal Lines in sync
+                let Timmie keep your Business Central Jobs and Job Journal Lines in sync
                 automatically.
               </p>
 
@@ -377,13 +378,13 @@ export default function Home() {
               </ul>
 
               <a
-                href="https://getthyme.ai"
+                href="https://gettimm.ie"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonVariants({ variant: 'brand', size: 'lg', glow: true })}
               >
                 <ExternalLink className="h-5 w-5" />
-                <span>Visit getthyme.ai</span>
+                <span>Visit gettimm.ie</span>
               </a>
             </div>
 
@@ -404,14 +405,14 @@ export default function Home() {
                     <span className="h-3 w-3 rounded-full bg-yellow-500/80"></span>
                     <span className="h-3 w-3 rounded-full bg-green-500/80"></span>
                     <span className="ml-3 text-xs text-gray-400 bg-gray-900 rounded-md px-3 py-1">
-                      getthyme.ai
+                      gettimm.ie
                     </span>
                   </div>
                   <Image
-                    src="/images/products/thyme-homepage.png"
-                    alt="Thyme time tracking home screen at getthyme.ai"
-                    width={1200}
-                    height={750}
+                    src="/images/products/timmie-homepage.png"
+                    alt="Timmie time tracking home screen at gettimm.ie"
+                    width={1536}
+                    height={810}
                     className="w-full h-auto"
                   />
                 </div>
@@ -429,7 +430,7 @@ export default function Home() {
           </h2>
 
           <div className="flex flex-col lg:flex-row items-center gap-12">
-            {/* Book (image left, mirroring the Thyme section's image-right) */}
+            {/* Book (image left, mirroring the Timmie section's image-right) */}
             <div className="flex-1 w-full flex justify-center">
               <TMinus15Book />
             </div>

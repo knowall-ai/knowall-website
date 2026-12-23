@@ -43,7 +43,8 @@ describe('site index', () => {
       'https://github.com/knowall-ai/ms-365-mcp-server',
       'https://github.com/knowall-ai/nodie',
       'https://github.com/knowall-ai/zendesk-zapdesk',
-      'https://github.com/knowall-ai/thyme-bc-extension',
+      'https://gettimm.ie',
+      'https://github.com/knowall-ai/timmie-bc-extension',
       'https://github.com/knowall-ai/devops-bc-timetracker',
     ]) {
       expect(siteIndex).toContain(url);
