@@ -18,10 +18,10 @@ const PRODUCTS = {
     brief:
       'Azure DevOps powered support ticketing &mdash; tickets living alongside your engineering work items, with Lightning tipping.',
   },
-  thyme: {
-    name: 'Thyme',
+  timmie: {
+    name: 'Timmie',
     icon: 'timer',
-    site: 'getthyme.ai',
+    site: 'gettimm.ie',
     brief:
       'Time tracking for Business Central, keeping Jobs and Job Journal Lines in sync automatically.',
   },
@@ -42,7 +42,7 @@ const PRODUCTS = {
 };
 
 function body() {
-  const list = ['zaplie', 'zapdesk', 'thyme', 'wardie', 'bookie'].map((k) => PRODUCTS[k]);
+  const list = ['zaplie', 'zapdesk', 'timmie', 'wardie', 'bookie'].map((k) => PRODUCTS[k]);
   return `            <div class="cards-5">
 ${list
   .map(

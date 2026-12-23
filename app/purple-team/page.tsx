@@ -144,7 +144,7 @@ const integrations = [
     group: 'Time and billing',
     items: [
       {
-        name: 'Thyme and Business Central',
+        name: 'Timmie and Business Central',
         role: 'agents log the real hours they work to your support plan',
       },
     ],

@@ -76,7 +76,7 @@ test.describe('Purple Team Page', () => {
     await expect(integrations.getByText('Microsoft Foundry', { exact: true })).toBeVisible();
     await expect(integrations.getByText('ZAP (Zed Attack Proxy)', { exact: true })).toBeVisible();
     await expect(
-      integrations.getByText('Thyme and Business Central', { exact: true })
+      integrations.getByText('Timmie and Business Central', { exact: true })
     ).toBeVisible();
 
     await page.getByRole('button', { name: 'Is it legal to attack our systems?' }).click();

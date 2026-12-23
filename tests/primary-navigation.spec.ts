@@ -44,3 +44,23 @@ test.describe('Primary Navigation', () => {
     expect(scrollY).toBe(0);
   });
 });
+
+test('Timmie links and screenshot point to the current time tracking product', async ({ page }) => {
+  await page.goto('/');
+  const section = page.locator('#timmie');
+  await expect(section.getByRole('heading', { name: /Timmie/ })).toBeVisible();
+  await expect(page.locator('header a[href="/#timmie"]').first()).toHaveText('Timmie');
+  await expect(section.getByRole('link', { name: /Visit gettimm.ie/ })).toHaveAttribute(
+    'href',
+    'https://gettimm.ie'
+  );
+  await expect(page.locator('footer').getByRole('link', { name: 'Timmie' })).toHaveAttribute(
+    'href',
+    'https://gettimm.ie'
+  );
+  const image = section.getByRole('img', { name: /Timmie time tracking/ });
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+});
