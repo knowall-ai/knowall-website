@@ -70,6 +70,7 @@ export interface ChatLogMeta {
   page?: string;
   turn?: number;
   outcome?: ChatTurn['outcome'];
+  safetyReason?: ChatTurn['safetyReason'];
 }
 
 // Log a chat conversation
@@ -92,6 +93,7 @@ export async function logChat(
       page: meta.page,
       turn: meta.turn,
       outcome: meta.outcome ?? (meta.endedReason ? 'ended' : 'ok'),
+      safetyReason: meta.safetyReason,
       endedReason: meta.endedReason,
     })
   );

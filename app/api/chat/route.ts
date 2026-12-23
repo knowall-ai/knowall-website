@@ -1,3 +1,4 @@
+import { checkedHistory, policyError, SAFETY_REPLY } from './safety';
 import { OpenAI } from 'openai';
 import { isRateLimited, resolveChatProvider } from './provider';
 import { systemPrompt } from './system-prompt';
@@ -60,7 +61,10 @@ export async function POST(req: Request) {
   const { body, messages: clientMessages } = parsed;
 
   try {
-    const conversationId = body.conversationId || Date.now().toString();
+    const conversationId =
+      typeof body.conversationId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(body.conversationId)
+        ? body.conversationId
+        : Date.now().toString();
     // Which opening line this visit started with — logged so we can learn what works.
     const greetingId =
       typeof body.greetingId === 'string' ? body.greetingId.slice(0, 40) : undefined;
@@ -73,6 +77,8 @@ export async function POST(req: Request) {
     // one conversation. When any is hit Sallie signs off gracefully instead
     // of erroring, and the exchange is still logged so email can continue it.
     const history = clientMessages;
+    if (history.length && history.at(-1)?.role !== 'user')
+      return Response.json({ error: 'Expected a visitor message' }, { status: 400 });
     const visitorTurns = history.filter((m) => m.role === 'user').length;
     const turnMeta = { greetingId, context: context ?? undefined, page, turn: visitorTurns };
     // Check the conversation cap first so over-cap requests don't spend the day's budget.
@@ -80,15 +86,22 @@ export async function POST(req: Request) {
     const limit = overCap
       ? { ok: false as const, reason: undefined }
       : consume('chat', clientIp(req));
+    const safeMessages = checkedHistory(history);
     if (overCap || !limit.ok) {
       const lastUser = [...history].reverse().find((m) => m.role === 'user')?.content ?? '';
       const content = signOffMessage(conversationId);
       const endedReason = overCap ? 'conversation' : (limit.reason ?? 'ip');
-      await logChat(String(lastUser), content, conversationId, req, {
-        ...turnMeta,
-        endedReason,
-        outcome: 'ended',
-      });
+      await logChat(
+        safeMessages ? String(lastUser) : '[Safety check]',
+        content,
+        conversationId,
+        req,
+        {
+          ...turnMeta,
+          endedReason,
+          outcome: 'ended',
+        }
+      );
       return new Response(
         JSON.stringify({
           id: Date.now().toString(),
@@ -110,9 +123,26 @@ export async function POST(req: Request) {
       );
     }
 
+    const userMessage = history.at(-1)?.content ?? '';
+    async function decline(safetyReason: 'local' | 'input' | 'output' | 'refusal') {
+      await logChat('[Safety check]', SAFETY_REPLY, conversationId, req, {
+        ...turnMeta,
+        outcome: 'safety',
+        safetyReason,
+      });
+      return Response.json({
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: SAFETY_REPLY,
+        conversationId,
+      });
+    }
+    if (!safeMessages) return decline('local');
+
     // Azure OpenAI only (never the OpenAI API directly)
     const provider = resolveChatProvider();
     if (!provider) {
+      console.error('Sallie chat provider is not configured');
       throw new Error(
         'No chat provider configured: set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY'
       );
@@ -136,9 +166,7 @@ export async function POST(req: Request) {
 
     // Add the conversation so far: validated to user/assistant turns only, so
     // the system prompt above stays the only system message.
-    messages.push(...clientMessages);
-
-    console.log('Sending messages to OpenAI:', JSON.stringify(messages, null, 2));
+    messages.push(...safeMessages);
 
     let responseContent = '';
 
@@ -150,42 +178,25 @@ export async function POST(req: Request) {
         max_completion_tokens: 500,
       });
 
-      responseContent =
-        response.choices[0].message.content || "I'm sorry, I couldn't process your request.";
-
-      // Extract the user's message for logging
-      let userMessage = '';
-      if (body.messages && Array.isArray(body.messages) && body.messages.length > 0) {
-        const lastMessage = body.messages[body.messages.length - 1];
-        if (lastMessage.role === 'user') {
-          userMessage = lastMessage.content;
-        }
-      }
-
-      // Log the successful conversation
+      const choice = response.choices[0];
+      if (choice?.finish_reason === 'content_filter') return decline('output');
+      if (choice?.message?.refusal) return decline('refusal');
+      if (!choice?.message?.content?.trim()) throw new Error('Empty completion');
+      responseContent = choice.message.content;
       await logChat(userMessage, responseContent, conversationId, req, turnMeta);
     } catch (apiError) {
-      console.error('OpenAI API error:', apiError);
-
-      // Fallback to a static response
-      console.log('Using fallback static response');
-
-      // Extract the user's message to personalize the fallback response
-      let userMessage = '';
-      if (body.messages && Array.isArray(body.messages) && body.messages.length > 0) {
-        const lastMessage = body.messages[body.messages.length - 1];
-        if (lastMessage.role === 'user') {
-          userMessage = lastMessage.content;
-        }
-      }
-
+      if (policyError(apiError)) return decline('input');
+      const status = (apiError as { status?: unknown } | null)?.status;
+      console.warn(
+        'Sallie chat provider request failed',
+        typeof status === 'number' ? status : 'transport'
+      );
       const busy = isRateLimited(apiError);
       if (busy) {
         // HTTP 429 from whichever provider is in use: on Azure that is the
         // deployment's tokens-per-minute cap (a deliberate spend ceiling), on
         // OpenAI a rate or quota limit. Either way ask the visitor to retry
         // shortly rather than report an outage.
-        console.warn(`Chat provider ${provider.name} returned 429 (rate limited)`);
         responseContent = `I'm rather popular right now and have used up my capacity for the minute. Please give me a moment and send that again, or email sallie@knowall.ai and I'll pick it up from there.`;
       } else {
         // A fixed reply: never echo the visitor's text or any of the system prompt.
@@ -213,68 +224,12 @@ export async function POST(req: Request) {
         'Content-Type': 'application/json',
       },
     });
-  } catch (error) {
-    console.error('Error in OpenAI chat API:', error);
-
-    // Log detailed error information
-    console.error('Full error object:', JSON.stringify(error, null, 2));
-
-    if (error instanceof Error) {
-      console.error('Error details:', {
-        message: error.message,
-        name: error.name,
-        stack: error.stack,
-      });
-
-      // For OpenAI API errors, log more specific information
-      if ('status' in error && typeof error.status === 'number') {
-        if (error.status === 401) {
-          console.error('Authentication error: Invalid API key or unauthorized access');
-        } else if (error.status === 429) {
-          console.error('Rate limit error: Too many requests to the OpenAI API');
-        } else if (error.status === 500) {
-          console.error('Server error: OpenAI API service is experiencing issues');
-        }
-      }
-    }
-
-    // Log request information
-    try {
-      console.error('Request information:', {
-        method: req.method,
-        url: req.url,
-        headers: Object.fromEntries(req.headers.entries()),
-      });
-    } catch (e) {
-      console.error('Error logging request information:', e);
-    }
-
-    // Determine the appropriate error message for the client
-    let clientErrorMessage = 'An error occurred in the chat API. Please try again.';
-
-    if (error instanceof Error) {
-      // For OpenAI API errors, provide specific but clean messages
-      if ('status' in error && typeof error.status === 'number') {
-        if (error.status === 401) {
-          clientErrorMessage = 'Authentication error: Please check your API key';
-        } else if (error.status === 429) {
-          clientErrorMessage = 'Rate limit exceeded: Please try again later';
-        } else if (error.status === 500) {
-          clientErrorMessage = 'Chat provider server error: Please try again later';
-        }
-      }
-    }
-
-    return new Response(
-      JSON.stringify({
-        error: clientErrorMessage,
-      }),
-      {
-        status: 500,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      }
+  } catch {
+    // Never log headers, provider errors, visitor content or the system prompt.
+    console.error('Sallie chat request failed');
+    return Response.json(
+      { error: 'An error occurred in the chat API. Please try again.' },
+      { status: 500 }
     );
   }
 }

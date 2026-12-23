@@ -77,8 +77,9 @@ export interface ChatTurn {
   page?: string;
   /** The visitor's message number in this conversation (1 = first question) */
   turn?: number;
-  /** ok, fallback (provider down), busy (429) or ended (a limit was hit) */
-  outcome?: 'ok' | 'fallback' | 'busy' | 'ended';
+  /** ok, fallback (provider down), busy (429), safety (declined) or ended (a limit was hit) */
+  outcome?: 'ok' | 'fallback' | 'busy' | 'safety' | 'ended';
+  safetyReason?: 'local' | 'input' | 'output' | 'refusal';
   endedReason?: string;
 }
 
@@ -110,6 +111,7 @@ export async function trackChatTurn(
   if (turn.context) properties.context = turn.context;
   if (turn.page) properties.page = turn.page;
   if (turn.turn) properties.turn = String(turn.turn);
+  if (turn.safetyReason) properties.safetyReason = turn.safetyReason;
   if (turn.endedReason) properties.endedReason = turn.endedReason;
   const envelope = eventEnvelope(cfg, {
     time: now,
