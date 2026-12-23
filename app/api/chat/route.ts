@@ -1,4 +1,4 @@
-import { checkedHistory, policyError, SAFETY_REPLY } from './safety';
+import { checkedHistory, policyError, replyProof, SAFETY_REPLY } from './safety';
 import { OpenAI } from 'openai';
 import { isRateLimited, resolveChatProvider } from './provider';
 import { systemPrompt } from './system-prompt';
@@ -86,7 +86,7 @@ export async function POST(req: Request) {
     const limit = overCap
       ? { ok: false as const, reason: undefined }
       : consume('chat', clientIp(req));
-    const safeMessages = checkedHistory(history);
+    const safeMessages = checkedHistory(history, conversationId);
     if (overCap || !limit.ok) {
       const lastUser = [...history].reverse().find((m) => m.role === 'user')?.content ?? '';
       const content = signOffMessage(conversationId);
@@ -137,7 +137,7 @@ export async function POST(req: Request) {
         conversationId,
       });
     }
-    if (!safeMessages) return decline('local');
+    if (!safeMessages) return await decline('local');
 
     // Azure OpenAI only (never the OpenAI API directly)
     const provider = resolveChatProvider();
@@ -169,6 +169,7 @@ export async function POST(req: Request) {
     messages.push(...safeMessages);
 
     let responseContent = '';
+    let proof: string | undefined;
 
     try {
       // Try to get a response from the OpenAI API
@@ -179,13 +180,14 @@ export async function POST(req: Request) {
       });
 
       const choice = response.choices[0];
-      if (choice?.finish_reason === 'content_filter') return decline('output');
-      if (choice?.message?.refusal) return decline('refusal');
+      if (choice?.finish_reason === 'content_filter') return await decline('output');
+      if (choice?.message?.refusal) return await decline('refusal');
       if (!choice?.message?.content?.trim()) throw new Error('Empty completion');
       responseContent = choice.message.content;
+      proof = replyProof(conversationId, userMessage, responseContent);
       await logChat(userMessage, responseContent, conversationId, req, turnMeta);
     } catch (apiError) {
-      if (policyError(apiError)) return decline('input');
+      if (policyError(apiError)) return await decline('input');
       const status = (apiError as { status?: unknown } | null)?.status;
       console.warn(
         'Sallie chat provider request failed',
@@ -215,6 +217,7 @@ export async function POST(req: Request) {
       id: Date.now().toString(),
       role: 'assistant',
       content: responseContent,
+      ...(proof ? { replyProof: proof } : {}),
       conversationId: conversationId,
     };
 

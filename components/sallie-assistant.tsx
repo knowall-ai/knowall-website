@@ -36,6 +36,7 @@ interface Message {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  replyProof?: string;
 }
 
 const SUGGESTIONS = [
@@ -104,17 +105,25 @@ function useSallieConversation(greeting: Greeting, context?: SallieContext) {
             page: window.location.pathname,
             messages: [
               { role: 'assistant', content: greeting.text },
-              ...history.map(({ role, content }) => ({ role, content })),
+              ...history.map(({ role, content, replyProof }) => ({ role, content, replyProof })),
             ],
           }),
         });
         if (!res.ok) throw new Error(`Chat API responded with ${res.status}`);
         const data = await res.json();
-        const reply: string = data.content || "Sorry, I couldn't process that. Please try again.";
-        setMessages((prev) => [...prev, { id: generateId(), role: 'assistant', content: reply }]);
+        if (typeof data.content !== 'string' || !data.content.trim())
+          throw new Error('Empty chat reply');
+        const reply: string = data.content;
+        setMessages((prev) => [
+          ...prev,
+          { id: generateId(), role: 'assistant', content: reply, replyProof: data.replyProof },
+        ]);
         if (data.ended) setEnded(true);
         return reply;
       } catch (err) {
+        // A lost response might have been a refusal. Never retry that turn
+        // implicitly when the visitor sends their next question.
+        setMessages((prev) => prev.filter((message) => message !== userMessage));
         console.error('Sallie chat error', err);
         setError(
           "Sorry, I couldn't reach my knowledge base just now. Please try again in a moment."
