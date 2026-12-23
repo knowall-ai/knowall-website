@@ -20,6 +20,7 @@ export const maxChatMessages = () => LIMITS.messagesPerConversation() * 2 + 4;
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  replyProof?: string;
 }
 
 /** The other fields are checked where they're used (conversationId, greetingId, context). */
@@ -67,7 +68,12 @@ export async function parseChatRequest(req: Request): Promise<ChatRequestResult>
     }
     if (typeof content !== 'string') return reject(400, 'Message content must be a string');
     if (content.length > MAX_MESSAGE_CHARS) return reject(413, 'A message is too long');
-    messages.push({ role, content });
+    const proof = m.replyProof;
+    const replyProof =
+      role === 'assistant' && typeof proof === 'string' && /^[a-f0-9]{64}$/.test(proof)
+        ? proof
+        : undefined;
+    messages.push({ role, content, ...(replyProof ? { replyProof } : {}) });
   }
 
   return { ok: true, body: record, messages };

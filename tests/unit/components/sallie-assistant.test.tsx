@@ -105,6 +105,33 @@ describe('SallieAssistant', () => {
     });
   });
 
+  it('keeps verified history without replaying a turn after a lost response', async () => {
+    window.localStorage.setItem('sallie-muted', '1');
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ content: 'First reply', replyProof: 'proof' }),
+      })
+      .mockRejectedValueOnce(new Error('interrupted'))
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ content: 'Follow-up reply' }) });
+    render(<SallieAssistant />);
+    const send = (value: string) => {
+      fireEvent.change(screen.getByPlaceholderText('Type your message...'), { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    };
+    send('Hello');
+    await screen.findByText('First reply');
+    send('Lost turn');
+    await screen.findByText(/couldn.t reach my knowledge base/);
+    send('Follow up');
+    await screen.findByText('Follow-up reply');
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).messages.slice(1)).toEqual([
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: 'First reply', replyProof: 'proof' },
+      { role: 'user', content: 'Follow up' },
+    ]);
+  });
+
   it('does not speak when muted, and remembers the choice', async () => {
     window.localStorage.setItem('sallie-muted', '1');
     mockApis();
